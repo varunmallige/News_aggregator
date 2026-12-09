@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: news-aggregator
+    runtime: python
+    plan: free
+    region: singapore
+    branch: varun
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /
+    autoDeployTrigger: commit
