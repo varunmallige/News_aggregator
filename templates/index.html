@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseFeed • News Aggregation & Media Trend Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        }
+      }
+    }
+  </script>
+  <style>
+    body { transition: background-color 0.25s ease, color 0.25s ease; }
+    .glass-header { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .card-hover { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease; }
+    .card-hover:hover { transform: translateY(-2px); }
+    .disabled-link { pointer-events: none; opacity: 0.45; }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Sticky Navigation Bar -->
+  <nav class="sticky top-0 z-30 glass-header bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/>
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
+            PulseFeed Analytics
+          </span>
+          <span class="hidden md:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/20">
+            Media Intelligence
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button id="themeToggle" type="button" title="Toggle dark/light mode"
+          class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg id="sunIcon" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <svg id="moonIcon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </button>
+
+        <button id="scrapeBtn" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 active:scale-[0.99] text-white font-semibold px-4 sm:px-5 py-2.5 rounded-xl shadow-md shadow-indigo-600/20 flex items-center gap-2 text-sm transition disabled:opacity-60 disabled:cursor-wait">
+          <span id="scrapeSpinner" class="spinner hidden"></span>
+          <svg id="scrapeIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          <span id="scrapeLabel">Scrape Latest News</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Status Bar & Active Filter Pill -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <span class="relative flex h-2.5 w-2.5">
+          <span id="statusPing" class="hidden animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span id="statusDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-slate-400"></span>
+        </span>
+        <span id="lastUpdated">No data yet. Click "Scrape Latest News" to fetch feeds.</span>
+      </div>
+
+      <div id="activeFilterBadge" class="hidden items-center gap-2 text-xs font-medium bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 rounded-full">
+        <span id="activeFilterText">Filtered</span>
+        <button id="clearFiltersBtn" class="hover:text-rose-600 dark:hover:text-rose-400 font-bold ml-1" title="Clear all filters">&times;</button>
+      </div>
+    </div>
+
+    <!-- Alert / Toast Banner -->
+    <div id="notice" class="hidden rounded-xl border px-4 py-3 text-sm font-medium transition-all" role="status"></div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Key metrics">
+      <div class="card-hover bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total Articles</p>
+          <span class="p-2 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2"/></svg>
+          </span>
+        </div>
+        <p id="kpiTotal" class="text-3xl font-extrabold tracking-tight mt-3">0</p>
+        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Unique stories indexed</p>
+      </div>
+
+      <div class="card-hover bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Duplicates Filtered</p>
+          <span class="p-2 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+          </span>
+        </div>
+        <p id="kpiDup" class="text-3xl font-extrabold tracking-tight mt-3">0</p>
+        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Redundant headlines removed</p>
+      </div>
+
+      <div class="card-hover bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Top Category</p>
+          <span class="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          </span>
+        </div>
+        <p id="kpiTop" class="text-3xl font-extrabold tracking-tight mt-3 truncate">-</p>
+        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Highest coverage volume</p>
+      </div>
+
+      <div class="card-hover bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Avg. Word Count</p>
+          <span class="p-2 rounded-lg bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </span>
+        </div>
+        <p id="kpiAvg" class="text-3xl font-extrabold tracking-tight mt-3">0</p>
+        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Words per article summary</p>
+      </div>
+    </section>
+
+    <!-- Charts Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm lg:col-span-3">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="font-bold text-base">Articles by Category</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Click any bar to filter articles below</p>
+          </div>
+        </div>
+        <div class="relative h-64 sm:h-72">
+          <canvas id="categoryChart" aria-label="Category distribution bar chart" role="img"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm lg:col-span-2">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="font-bold text-base">Articles by Source</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Click a slice to filter by publisher</p>
+          </div>
+        </div>
+        <div class="relative h-64 sm:h-72">
+          <canvas id="sourceChart" aria-label="Source distribution doughnut chart" role="img"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Insights & Downloads -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="font-bold text-base">Top 10 Trending Keywords</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Click any keyword to search articles</p>
+          </div>
+        </div>
+        <div id="keywordList" class="space-y-2.5 text-sm">
+          <p class="text-slate-400 text-xs py-6 text-center">Run a scrape to extract trending keywords.</p>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+        <div>
+          <h2 class="font-bold text-base">Summary Length Analytics</h2>
+          <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5 mb-4">NumPy distribution metrics across scraped summaries</p>
+          <dl class="grid grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Mean</dt>
+              <dd id="statMean" class="text-2xl font-bold mt-1 text-indigo-600 dark:text-indigo-400">0</dd>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Std. Deviation</dt>
+              <dd id="statStd" class="text-2xl font-bold mt-1 text-violet-600 dark:text-violet-400">0</dd>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Maximum</dt>
+              <dd id="statMax" class="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">0</dd>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Median</dt>
+              <dd id="statMed" class="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">0</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+        <div>
+          <h2 class="font-bold text-base">Export & Reports</h2>
+          <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5 mb-4">Download structured datasets generated automatically</p>
+          <div class="flex flex-col gap-2.5 text-sm" id="downloads">
+            <a href="/download/collected_articles.csv" class="disabled-link group flex items-center justify-between px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition font-medium">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Dataset (CSV)
+              </span>
+              <span class="text-xs text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Download &rarr;</span>
+            </a>
+            <a href="/download/collected_articles.json" class="disabled-link group flex items-center justify-between px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition font-medium">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                Structured Feed (JSON)
+              </span>
+              <span class="text-xs text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Download &rarr;</span>
+            </a>
+            <a href="/download/media_trend_report.txt" class="disabled-link group flex items-center justify-between px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition font-medium">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                Executive Trend Report (TXT)
+              </span>
+              <span class="text-xs text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Download &rarr;</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Article Explorer Table -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-bold text-base flex items-center gap-2">
+            Article Explorer
+            <span id="rowCount" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+          </h2>
+          <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Click any row to preview summary or click headline to open original source</p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input id="searchInput" type="search" placeholder="Search headlines, summaries..."
+              class="pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64 transition">
+          </div>
+
+          <select id="categoryFilter" aria-label="Filter by category"
+            class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+            <option value="">All Categories</option>
+          </select>
+
+          <select id="sourceFilter" aria-label="Filter by source"
+            class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+            <option value="">All Sources</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left min-w-[760px]">
+          <thead class="bg-slate-50/80 dark:bg-slate-800/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-800">
+            <tr>
+              <th class="py-3.5 pl-5 pr-3 font-semibold">Headline & Summary</th>
+              <th class="py-3.5 px-3 font-semibold">Category</th>
+              <th class="py-3.5 px-3 font-semibold">Source</th>
+              <th class="py-3.5 px-3 font-semibold whitespace-nowrap">Published (UTC)</th>
+              <th class="py-3.5 pl-3 pr-5 font-semibold text-right">Words</th>
+            </tr>
+          </thead>
+          <tbody id="articleBody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+        </table>
+      </div>
+      <div id="emptyMsg" class="hidden py-12 px-4 text-center text-sm text-slate-500 dark:text-slate-400"></div>
+    </section>
+  </main>
+
+  <script>
+    const CATEGORIES = ["Sports", "Technology", "Education", "Business", "Health", "General"];
+    const CAT_STYLES = {
+      Sports:     { hex: "#10b981", badge: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" },
+      Technology: { hex: "#6366f1", badge: "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-400 dark:border-indigo-500/20" },
+      Education:  { hex: "#f59e0b", badge: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20" },
+      Business:   { hex: "#06b6d4", badge: "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-500/10 dark:text-cyan-400 dark:border-cyan-500/20" },
+      Health:     { hex: "#f43f5e", badge: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20" },
+      General:    { hex: "#64748b", badge: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" }
+    };
+    const SRC_COLORS = ["#6366f1", "#10b981", "#f59e0b", "#ec4899", "#06b6d4", "#8b5cf6", "#f97316", "#64748b"];
+    const MAX_ROWS = 300;
+
+    let DATA = { articles: [], stats: null, meta: {} };
+    let categoryChart = null, sourceChart = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    }
+
+    function safeUrl(url) {
+      return /^https?:\/\//i.test(url) ? url : "#";
+    }
+
+    function toPairs(input) {
+      if (!input) return [];
+      if (Array.isArray(input)) {
+        return input.map((item) => {
+          if (Array.isArray(item)) return [item[0], Number(item[1]) || 0];
+          if (item && typeof item === "object") {
+            const label = item.keyword ?? item.word ?? item.name ?? item.label ?? Object.keys(item)[0] ?? "";
+            const val = item.count ?? item.value ?? item.frequency ?? Object.values(item)[0] ?? 0;
+            return [label, Number(val) || 0];
+          }
+          return [String(item), 1];
+        });
+      }
+      if (typeof input === "object") {
+        return Object.entries(input).map(([k, v]) => [k, Number(v) || 0]);
+      }
+      return [];
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem("theme");
+      if (saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+    }
+    initTheme();
+
+    $("themeToggle").addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      localStorage.setItem("theme", isDark ? "dark" : "light");
+      if (DATA.stats) renderCharts(DATA.stats);
+    });
+
+    function animateNumber(el, target, decimals = 0) {
+      const end = Number(target) || 0;
+      const duration = 500;
+      const startTime = performance.now();
+      function step(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = end * eased;
+        el.textContent = decimals > 0 ? current.toFixed(decimals) : Math.round(current).toLocaleString();
+        if (progress < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function showNotice(msg, type = "info") {
+      const el = $("notice");
+      el.textContent = msg;
+      el.className = "rounded-xl border px-4 py-3 text-sm font-medium transition-all ";
+      if (type === "error") {
+        el.className += "bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300";
+      } else if (type === "success") {
+        el.className += "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300";
+      } else {
+        el.className += "bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300";
+      }
+      el.classList.remove("hidden");
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch("/api/data");
+        if (!res.ok) throw new Error("Failed to load saved data.");
+        DATA = await res.json();
+        renderAll();
+      } catch (err) {
+        showNotice(err.message, "error");
+      }
+    }
+
+    async function runScrape() {
+      const btn = $("scrapeBtn");
+      btn.disabled = true;
+      $("scrapeSpinner").classList.remove("hidden");
+      $("scrapeIcon").classList.add("hidden");
+      $("scrapeLabel").textContent = "Scraping Feeds...";
+      $("notice").classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/scrape", { method: "POST" });
+        const payload = await res.json();
+        if (!res.ok || payload.error) throw new Error(payload.error || "Scrape failed.");
+        DATA = payload;
+        renderAll();
+        const feedNote = Array.isArray(payload.meta?.failed_feeds) && payload.meta.failed_feeds.length
+          ? ` (${payload.meta.failed_feeds.length} feed(s) timed out)`
+          : "";
+        const count = Array.isArray(payload.articles) ? payload.articles.length : 0;
+        showNotice(`Success! Indexed ${count} unique articles${feedNote}.`, "success");
+      } catch (err) {
+        showNotice(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        $("scrapeSpinner").classList.add("hidden");
+        $("scrapeIcon").classList.remove("hidden");
+        $("scrapeLabel").textContent = "Scrape Latest News";
+      }
+    }
+
+    function renderAll() {
+      const articles = Array.isArray(DATA.articles) ? DATA.articles : [];
+      const stats = DATA.stats || null;
+      const meta = DATA.meta || {};
+      const hasData = articles.length > 0 && stats;
+
+      if (meta.scraped_at) {
+        $("lastUpdated").textContent = `Last updated: ${meta.scraped_at} • ${meta.sources_ok || 0} active feeds`;
+        $("statusDot").className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500";
+        $("statusPing").classList.remove("hidden");
+      }
+
+      document.querySelectorAll("#downloads a").forEach((a) => {
+        a.classList.toggle("disabled-link", !hasData);
+      });
+
+      if (!hasData) {
+        $("kpiTotal").textContent = "0";
+        $("kpiDup").textContent = "0";
+        $("kpiTop").textContent = "-";
+        $("kpiAvg").textContent = "0";
+        $("emptyMsg").textContent = "No articles loaded yet. Click 'Scrape Latest News' in the top right to begin.";
+        $("emptyMsg").classList.remove("hidden");
+        return;
+      }
+
+      animateNumber($("kpiTotal"), stats.total_articles ?? articles.length);
+      animateNumber($("kpiDup"), meta.duplicates_removed ?? 0);
+      $("kpiTop").textContent = stats.top_category || "-";
+      animateNumber($("kpiAvg"), stats.word_stats?.mean ?? 0, 1);
+
+      animateNumber($("statMean"), stats.word_stats?.mean ?? 0, 1);
+      animateNumber($("statStd"), stats.word_stats?.std ?? 0, 1);
+      animateNumber($("statMax"), stats.word_stats?.max ?? 0, 0);
+      animateNumber($("statMed"), stats.word_stats?.median ?? 0, 1);
+
+      renderKeywords(stats.top_keywords);
+      renderCharts(stats);
+      populateFilters(articles);
+      renderTable();
+    }
+
+    function renderKeywords(keywords) {
+      const list = $("keywordList");
+      const entries = toPairs(keywords);
+
+      if (!entries.length) {
+        list.innerHTML = `<p class="text-slate-400 text-xs py-4 text-center">No keywords extracted.</p>`;
+        return;
+      }
+      const maxCount = Math.max(...entries.map((k) => k[1]), 1);
+      list.innerHTML = entries.map(([word, count]) => {
+        const pct = Math.round((count / maxCount) * 100);
+        return `
+          <button type="button" data-kw="${esc(word)}"
+            class="kw-btn w-full text-left group p-1.5 -mx-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/70 transition">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700 dark:text-slate-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">#${esc(word)}</span>
+              <span class="text-slate-400 font-medium">${count}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      list.querySelectorAll(".kw-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $("searchInput").value = btn.dataset.kw;
+          renderTable();
+          $("articleBody").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      });
+    }
+
+    function renderCharts(stats) {
+      const isDark = document.documentElement.classList.contains("dark");
+      const textColor = isDark ? "#94a3b8" : "#64748b";
+      const gridColor = isDark ? "rgba(148, 163, 184, 0.1)" : "rgba(148, 163, 184, 0.18)";
+
+      const catCounts = stats.category_counts || {};
+      const catLabels = CATEGORIES.filter((c) => (catCounts[c] || 0) > 0);
+      const finalCatLabels = catLabels.length ? catLabels : CATEGORIES;
+      const catValues = finalCatLabels.map((c) => catCounts[c] || 0);
+      const catColors = finalCatLabels.map((c) => CAT_STYLES[c]?.hex || "#64748b");
+
+      if (categoryChart) categoryChart.destroy();
+      categoryChart = new Chart($("categoryChart"), {
+        type: "bar",
+        data: {
+          labels: finalCatLabels,
+          datasets: [{
+            label: "Articles",
+            data: catValues,
+            backgroundColor: catColors,
+            borderRadius: 8,
+            maxBarThickness: 44
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              const selected = finalCatLabels[idx];
+              $("categoryFilter").value = $("categoryFilter").value === selected ? "" : selected;
+              renderTable();
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: isDark ? "#1e293b" : "#0f172a",
+              padding: 10,
+              cornerRadius: 8
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, font: { weight: 500 } } },
+            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor, precision: 0 } }
+          }
+        }
+      });
+
+      const srcEntries = toPairs(stats.source_counts);
+      const srcLabels = srcEntries.map((e) => e[0]);
+      const srcValues = srcEntries.map((e) => e[1]);
+
+      if (sourceChart) sourceChart.destroy();
+      sourceChart = new Chart($("sourceChart"), {
+        type: "doughnut",
+        data: {
+          labels: srcLabels,
+          datasets: [{
+            data: srcValues,
+            backgroundColor: srcLabels.map((_, i) => SRC_COLORS[i % SRC_COLORS.length]),
+            borderWidth: 2,
+            borderColor: isDark ? "#0f172a" : "#ffffff",
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "65%",
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              const selected = srcLabels[idx];
+              $("sourceFilter").value = $("sourceFilter").value === selected ? "" : selected;
+              renderTable();
+            }
+          },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { color: textColor, boxWidth: 12, padding: 14, font: { size: 11 } }
+            },
+            tooltip: {
+              backgroundColor: isDark ? "#1e293b" : "#0f172a",
+              padding: 10,
+              cornerRadius: 8
+            }
+          }
+        }
+      });
+    }
+
+    function populateFilters(articles) {
+      const curCat = $("categoryFilter").value;
+      const curSrc = $("sourceFilter").value;
+
+      const cats = [...new Set(articles.map((a) => a.category).filter(Boolean))].sort();
+      const srcs = [...new Set(articles.map((a) => a.source).filter(Boolean))].sort();
+
+      $("categoryFilter").innerHTML = `<option value="">All Categories</option>` +
+        cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      $("sourceFilter").innerHTML = `<option value="">All Sources</option>` +
+        srcs.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+
+      $("categoryFilter").value = cats.includes(curCat) ? curCat : "";
+      $("sourceFilter").value = srcs.includes(curSrc) ? curSrc : "";
+    }
+
+    function renderTable() {
+      const q = $("searchInput").value.trim().toLowerCase();
+      const cat = $("categoryFilter").value;
+      const src = $("sourceFilter").value;
+      const allArticles = Array.isArray(DATA.articles) ? DATA.articles : [];
+
+      const activeFilters = [];
+      if (cat) activeFilters.push(`Category: ${cat}`);
+      if (src) activeFilters.push(`Source: ${src}`);
+      if (q) activeFilters.push(`Search: "${q}"`);
+
+      if (activeFilters.length > 0) {
+        $("activeFilterText").textContent = activeFilters.join(" • ");
+        $("activeFilterBadge").classList.remove("hidden");
+        $("activeFilterBadge").classList.add("inline-flex");
+      } else {
+        $("activeFilterBadge").classList.add("hidden");
+        $("activeFilterBadge").classList.remove("inline-flex");
+      }
+
+      const filtered = allArticles.filter((a) => {
+        if (cat && a.category !== cat) return false;
+        if (src && a.source !== src) return false;
+        if (q) {
+          const hay = `${a.title || ""} ${a.summary || ""} ${a.keywords || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      $("rowCount").textContent = `${filtered.length} of ${allArticles.length}`;
+
+      if (!filtered.length) {
+        $("articleBody").innerHTML = "";
+        $("emptyMsg").textContent = allArticles.length
+          ? "No articles match your current search or filter criteria."
+          : "No articles loaded yet. Click 'Scrape Latest News' above to begin.";
+        $("emptyMsg").classList.remove("hidden");
+        return;
+      }
+
+      $("emptyMsg").classList.add("hidden");
+      const rows = filtered.slice(0, MAX_ROWS);
+
+      $("articleBody").innerHTML = rows.map((a, i) => {
+        const style = CAT_STYLES[a.category] || CAT_STYLES.General;
+        const summary = a.summary ? esc(a.summary) : "No summary available for this article.";
+        return `
+          <tr class="group hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition cursor-pointer" onclick="toggleSummary(${i})">
+            <td class="py-3.5 pl-5 pr-3 max-w-xl">
+              <a href="${safeUrl(a.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"
+                 class="font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition line-clamp-2">
+                ${esc(a.title)}
+              </a>
+              <p id="sum-${i}" class="hidden text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed bg-slate-100/70 dark:bg-slate-800/70 p-2.5 rounded-lg">
+                ${summary}
+              </p>
+            </td>
+            <td class="py-3.5 px-3 whitespace-nowrap align-top">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${style.badge}">
+                ${esc(a.category || "General")}
+              </span>
+            </td>
+            <td class="py-3.5 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300 font-medium align-top">
+              ${esc(a.source || "-")}
+            </td>
+            <td class="py-3.5 px-3 whitespace-nowrap text-xs text-slate-400 dark:text-slate-500 align-top">
+              ${esc(a.published || "-")}
+            </td>
+            <td class="py-3.5 pl-3 pr-5 whitespace-nowrap text-right font-mono text-xs text-slate-500 dark:text-slate-400 align-top">
+              ${a.word_count ?? 0}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function toggleSummary(idx) {
+      const el = $(`sum-${idx}`);
+      if (el) el.classList.toggle("hidden");
+    }
+
+    $("scrapeBtn").addEventListener("click", runScrape);
+    $("searchInput").addEventListener("input", renderTable);
+    $("categoryFilter").addEventListener("change", renderTable);
+    $("sourceFilter").addEventListener("change", renderTable);
+    $("clearFiltersBtn").addEventListener("click", () => {
+      $("searchInput").value = "";
+      $("categoryFilter").value = "";
+      $("sourceFilter").value = "";
+      renderTable();
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
